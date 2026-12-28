@@ -31,6 +31,7 @@ backup/
 
 # Heavy raw/converted CAD & vector PDF artifacts (regenerable via convert_to_dxf.sh)
 # Comment out any line below if the files are small and you intentionally want them tracked
+docs/project-docs/
 data/vector-pdfs/
 data/drawing-files/
 data/output/

@@ -1,10 +1,3 @@
-Here is a clean, honest **`README.md`**, a targeted **`.gitignore`** tailored to your exact directory tree, and step-by-step **`git` commands** to publish it safely on GitHub.
-
----
-
-## 1. `README.md`
-
-```markdown
 # Greenfield FTTH Network Optimization — Barrhaven South S1 (Ottawa)
 
 > **Project Status:** **Work-in-Progress (Paused).** Phase 1–2 spatial/CAD ingestion, EPSG:32189 boundary extraction, street-network graph compaction/calibration, PostGIS/pgRouting Docker setup, and the Phase 3 `deck.gl` + MapLibre frontend bootstrap are implemented. Demand synthesis, FDH clustering, Steiner/pgRouting optimization, and live layer wiring are planned for future iterations.
@@ -82,4 +75,3 @@ Open `http://localhost:5173` to view the MapLibre + deck.gl v9 base map prototyp
 ---
 
 *Note: This repository is a personal research and engineering methodology prototype built around publicly available municipal planning documents and does not represent an official engineering construction design.*
-```
