@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "page2_stations_1500_calibrated",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::32189" } },
+"features": [
+
+]
+}

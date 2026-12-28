@@ -1,0 +1,15 @@
+{
+"type": "FeatureCollection",
+"name": "page2_calibrated_stations",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::32189" } },
+"features": [
+{ "type": "Feature", "properties": { "station_id": 32, "index_right": 18, "elevation": 109.75, "snap_dist": 5.7524706042530198 }, "geometry": { "type": "Point", "coordinates": [ 358.796510152073495, -91.478395214405168 ] } },
+{ "type": "Feature", "properties": { "station_id": 33, "index_right": 18, "elevation": 109.75, "snap_dist": 5.1076682805723657 }, "geometry": { "type": "Point", "coordinates": [ 359.050510582710444, -92.441493189394322 ] } },
+{ "type": "Feature", "properties": { "station_id": 34, "index_right": 18, "elevation": 109.75, "snap_dist": 5.8121097770040606 }, "geometry": { "type": "Point", "coordinates": [ 359.41035080623476, -91.827663301156463 ] } },
+{ "type": "Feature", "properties": { "station_id": 35, "index_right": 18, "elevation": 109.75, "snap_dist": 5.0464451616114419 }, "geometry": { "type": "Point", "coordinates": [ 358.447263597169012, -92.092246634489797 ] } },
+{ "type": "Feature", "properties": { "station_id": 44, "index_right": 73, "elevation": 105.1, "snap_dist": 5.5867022085003226 }, "geometry": { "type": "Point", "coordinates": [ 196.511330964830165, -66.352194552951374 ] } },
+{ "type": "Feature", "properties": { "station_id": 45, "index_right": 73, "elevation": 105.1, "snap_dist": 4.9024420923463721 }, "geometry": { "type": "Point", "coordinates": [ 196.765331395467086, -67.315270996093744 ] } },
+{ "type": "Feature", "properties": { "station_id": 46, "index_right": 73, "elevation": 105.1, "snap_dist": 5.61105369604486 }, "geometry": { "type": "Point", "coordinates": [ 197.125160853067996, -66.701441107855885 ] } },
+{ "type": "Feature", "properties": { "station_id": 47, "index_right": 73, "elevation": 105.1, "snap_dist": 4.8758843976587203 }, "geometry": { "type": "Point", "coordinates": [ 196.151501507229227, -66.966024441189234 ] } }
+]
+}

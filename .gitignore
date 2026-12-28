@@ -1,0 +1,48 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.venv/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Backup & scratch work
+backup/
+*.TMP
+*.tmp
+*~
+
+# Local databases & caches
+*.duckdb
+*.duckdb.wal
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Heavy raw/converted CAD & vector PDF artifacts (regenerable via convert_to_dxf.sh)
+# Comment out any line below if the files are small and you intentionally want them tracked
+data/vector-pdfs/
+data/drawing-files/
+data/output/
+
+# Frontend dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

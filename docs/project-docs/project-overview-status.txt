@@ -1,0 +1,1094 @@
+
+## 3. Git Commands to Add Origin & Push
+
+Create a **blank** repository on GitHub first (e.g., `geospatial-ftth-pipeline` — leave *"Add a README"* and *"Add .gitignore"* **unchecked**), then run these from your project root (`~/geospatial-ftth-pipeline`):
+
+```bash
+# 1. Initialize git (skip if already initialized)
+git init
+
+# 2. Safety check: if any of these were previously staged/tracked before adding .gitignore, untrack them without deleting local files
+git rm -r --cached backup/ spatial_analytics.duckdb .env frontend/node_modules/ data/vector-pdfs/ data/drawing-files/ data/output/ 2>/dev/null || true
+
+# 3. Stage files and VERIFY that .env, backup/, *.TMP, *.duckdb, and large DXF/PDFs are NOT listed
+git add .
+git status
+
+# 4. Commit once git status looks clean
+git commit -m "Initial push: Barrhaven S1 FTTH geospatial pipeline, road graph, and deck.gl bootstrap"
+
+# 5. Set branch to main, add GitHub remote, and push
+git branch -M main
+git remote add origin https://github.com/Jahandad-Baloch/geospatial-ftth-pipeline.git
+git push -u origin main
+```
+
+
+## Title
+**Greenfield FTTH Network Optimization for Barrhaven South S1, Ottawa**
+
+### Description
+Develop a reproducible geospatial optimization pipeline that uses the approved master-planning geometry of Barrhaven South S1 to determine how a future GPON/XGS-PON FTTH network could serve the planned residential buildings while minimizing fibre/civil construction cost subject to realistic road and network constraints.
+
+### Research Question
+Given the planned buildings and planned road network of Barrhaven South S1, what FTTH topology and fibre routing minimize estimated construction cost while satisfying PON capacity and serving every planned building?
+
+### Input → optimization → output relationship.
+```text
+PLANNED COMMUNITY
+│
+├── buildings / demand
+├── roads
+├── land use
+└── constraints
+        │
+        ▼
+CIVIL NETWORK GRAPH
+        │
+        ▼
+FTTH OPTIMIZATION
+        │
+┌──────┴──────┐
+▼             ▼
+clustering     fibre routing
+│             │
+└──────┬──────┘
+        ▼
+PROPOSED FTTH DESIGN
+```
+
+### Objective
+
+**Minimize estimated civil + fibre network length/cost.**
+
+Subject to:
+
+* every building is connected;
+* fibre follows the available/planned road network;
+* PON capacity constraints are respected;
+* splitter/serving-area constraints are respected;
+* forbidden/environmentally constrained areas are not crossed.
+
+More realistic cost factors will be added later
+
+### Possible Extensions
+
+* every possible telecom technology;
+* detailed optical power-budget optimization;
+* every existing utility;
+* detailed construction scheduling;
+* 3D visualization;
+* machine learning;
+* national broadband comparisons.
+
+
+### Study Area
+
+**Barrhaven South S1 / Phase 3**, west of Greenbank.
+
+The City identifies S1 as approximately **130 ha / 320 acres** and describes it as a future neighbourhood that will integrate with existing Barrhaven, industrial/logistics areas and the highway. ([Engage Ottawa][1])
+
+The most important development is that the City's 2026 master-plan process has reached an approved stage.
+
+The City says Council approved the master-plan studies on **July 15, 2026**, and that the approved package establishes the basis for subsequent subdivision, zoning and infrastructure approvals. ([Engage Ottawa][1])
+
+Experiment Interpretation:
+**What could the FTTH network look like if telecom planning were incorporated at this stage of community development?**
+
+### Data Stack
+
+We need **five data categories** initially.
+
+| Category                                 | Purpose                         |
+| ---------------------------------------- | ------------------------------- |
+| **Study boundary**                       | Define S1                       |
+| **Planned roads**                        | Build the civil routing graph   |
+| **Buildings / planned development**      | Define FTTH demand              |
+| **Land-use / constraints**               | Prevent unrealistic routes      |
+| **Existing surrounding roads/buildings** | Connect S1 to the outside world |
+
+
+### Data Stack Phase 2:
+
+* utility poles
+* ducts
+* manholes
+* telecom infrastructure
+* ISED broadband
+* national census data
+* construction forecast
+* detailed civil anchors
+
+### Planned Community Information Source
+
+The City describes the **Community Design Plan (CDP)** as the primary blueprint for S1 and says it integrates housing densities, green spaces, transportation corridors, commercial/industrial uses and other community elements. ([Engage Ottawa][1])
+
+The approved master-plan package includes four particularly relevant studies:
+
+1. **Updated Barrhaven South Urban Expansion Area Community Design Plan**
+2. **Addendum to the Barrhaven South Urban Expansion Area Community Transportation Plan**
+3. **Addendum to the Barrhaven South Urban Expansion Area Master Servicing Study**
+4. **Phase Three Environmental Impact Study**
+
+The City identifies these as the studies underlying the approved master plan. ([Engage Ottawa][1])
+
+For our purposes, the first two are the most important initially.
+
+## Execution Plan
+
+We work through **six phases**.
+
+### Phase 1 — Define the study area
+
+**Goal:** Obtain one authoritative S1 boundary and verify it visually.
+
+Deliverable:
+
+```text
+data/raw/study_area/s1_boundary.gpkg
+```
+
+Validation:
+
+```text
+CRS
+area
+geometry validity
+bounding box
+```
+
+
+### Phase 2 — Build the future road graph
+
+**Goal:** Obtain the planned/approved road network relevant to S1.
+
+Conceptually:
+
+```text
+planned road centreline
+       ↓
+clean geometry
+       ↓
+split at intersections
+       ↓
+graph nodes + edges
+```
+
+Output:
+
+```text
+data/processed/roads/s1_road_graph.gpkg
+```
+
+Each edge eventually needs something like:
+
+```text
+edge_id
+geometry
+length_m
+road_class
+status
+```
+
+
+### Phase 3 — Build the demand model
+
+This is the most important conceptual step.
+
+We need to answer:
+
+> **Where are the future FTTH customers?**
+
+For an actual built neighbourhood, building footprints and addresses would be excellent.
+
+For **greenfield S1**, however, we have to distinguish between:
+
+```text
+CURRENT PHYSICAL BUILDINGS
+          vs.
+PLANNED FUTURE BUILDINGS / RESIDENTIAL DEVELOPMENT
+```
+
+The CDP is therefore critical.
+
+The City says S1's CDP integrates low-, medium-, and higher-density housing and other land uses. ([Engage Ottawa][1])
+
+So our initial demand model should probably be:
+
+```text
+planned residential land use
+             +
+planned density
+             ↓
+estimated residential demand
+             ↓
+demand points / building proxies
+```
+
+We should **not pretend that today's building footprint dataset represents tomorrow's S1 buildings**.
+
+That's an important research assumption.
+
+### Phase 4 — Construct the FTTH problem
+
+We turn geography into an optimization problem.
+
+```text
+Residential demand points
+          │
+          ▼
+Nearest feasible road nodes
+          │
+          ▼
+Road network graph
+          │
+          ▼
+Candidate PON serving areas
+```
+
+Then impose capacity.
+
+For example, conceptually:
+
+```text
+OLT
+ │
+ ├── feeder
+ │
+ ├── splitter/FDH
+ │      ├── distribution fibre
+ │      ├── homes
+ │      └── homes
+ │
+ └── splitter/FDH
+        ├── homes
+        └── homes
+```
+
+We can choose the exact GPON/XGS-PON capacity assumptions **after** the geographic model works.
+
+That prevents telecom parameters from contaminating the first stage.
+
+---
+
+### Phase 5 — Optimize routing
+
+Now we finally use our proposed algorithms.
+
+#### Step A — Capacity-constrained clustering
+
+Group demand points into feasible serving areas.
+
+For example:
+
+```text
+            S1
+┌───────────┼───────────┐
+│           │           │
+Cluster A   Cluster B   Cluster C
+│           │           │
+FDH         FDH         FDH
+```
+
+#### Step B — Road-constrained routing
+
+For each cluster:
+
+```text
+serving node
+    │
+    ├──── road ──── building
+    │
+    ├──── road ──── building
+    │
+    └──── road ──── building
+```
+
+#### Step C — Steiner approximation
+
+Find a low-cost tree connecting the serving point and demand points through the road graph.
+
+The important word is **approximation**.
+
+We don't need an exact NP-hard Steiner Minimal Tree solver initially.
+
+---
+
+#### Phase 6 — Produce the result
+
+The first useful result should be very simple:
+
+### Map
+
+```text
+S1 boundary
+planned roads
+residential demand
+PON clusters
+feeder routes
+distribution routes
+```
+
+### Metrics
+
+For example:
+
+| Metric                      | Result |
+| --------------------------- | -----: |
+| Residential demand          |      N |
+| PON serving areas           |      N |
+| Total road length used      |   N km |
+| Feeder fibre                |   N km |
+| Distribution fibre          |   N km |
+| Average homes/serving area  |      N |
+| Estimated construction cost |     $N |
+| Fibre per premise           |    N m |
+
+
+---
+
+## Next Phase - Add Complicated Data
+
+This part is to make the project easier to manage.
+
+## Version 1
+
+```text
+S1 boundary
+      +
+planned roads
+      +
+planned residential demand
+      ↓
+FTTH topology
+```
+
+## Version 2
+
+Add:
+
+```text
+existing roads
+existing buildings
+existing infrastructure
+```
+
+Here we connect the new community to the surrounding network.
+
+## Version 3
+
+Add:
+
+```text
+construction forecast
+utility poles
+ducts
+manholes
+civil anchors
+```
+
+Here we approach a realistic civil-engineering cost model.
+
+## Version 4
+
+Add:
+
+```text
+ISED broadband
+demographics
+sensitivity analysis
+alternative technology scenarios
+```
+
+ISED becomes useful here as contextual/baseline information, rather than something we force into the first optimization.
+
+---
+
+### What our first experiment should NOT claim
+
+This is important for scientific credibility.
+
+Version 1 should **not** claim:
+
+> "This is the actual optimal network Ottawa should build."
+
+Instead:
+
+> **"This experiment evaluates a reproducible methodology for optimizing a hypothetical FTTH topology using publicly available planning and geospatial data for Barrhaven South S1."**
+
+That's a stronger research statement.
+
+The result is a **model**, not an engineering construction drawing.
+
+---
+
+# 10. The project's success criterion
+
+At the end of Phase 1–6, we should be able to answer:
+
+> **Given the approved S1 community plan, where should FTTH serving nodes be located, which planned roads should carry fibre, how should residential demand be clustered, and what is the resulting estimated network length/cost?**
+
+And we should be able to reproduce that answer by running:
+
+```bash
+python pipeline.py --study-area barrhaven-s1
+```
+
+Ideally producing:
+
+```text
+output/
+├── demand.gpkg
+├── road_graph.gpkg
+├── pon_clusters.gpkg
+├── fibre_routes.gpkg
+├── network.geojson
+├── metrics.json
+└── report.html
+```
+
+---
+
+# 11. Our immediate next step
+
+**We do not download anything yet.**
+
+We first establish a tiny **Project Definition Document** containing only:
+
+```text
+1. Study area
+2. Research question
+3. Inputs
+4. Outputs
+5. Assumptions
+6. Optimization objective
+7. Phase 1–6 execution plan
+```
+
+Then we execute **Phase 1 only**.
+
+For Phase 1, our sole task will be:
+
+> **Find and obtain the authoritative S1 study-area boundary, verify it, and save it as the project's canonical boundary.**
+
+Once that is correct, we move to Phase 2.
+
+That gives us a manageable workflow: **one study area → one question → one phase at a time**, rather than trying to solve the entire data architecture before we've produced our first useful geographic object.
+
+[1]: https://engage.ottawa.ca/s1-barrhavensouth-phase3 "S1- Barrhaven South - West of Greenbank - Future Neighbourhood | Engage Ottawa"
+
+---
+
+# Project Definition Document — v1.1
+
+**Project:** Greenfield FTTH Network Optimization  
+**Study Area:** Barrhaven South S1 Urban Expansion Area (Focus Site: 3882 Barnsdale Road / Quinn's Pointe Phases 6–8)  
+**Standard Spatial Reference System:** EPSG:32189 (NAD83 CSRS / MTM Zone 9, Units: Metres)  
+**Status:** Phase 1 Execution / Spatial Baseline Definition  
+
+---
+
+## 1. Study Area & Spatial Boundary
+
+### 1.1 Geographic Hierarchy
+1. **Tier 1 (Macro CDP Boundary):** Barrhaven South Urban Expansion Area S1 (~130 ha). Authoritative high-level planning boundary.
+2. **Tier 2 (Phase 1 Priority Execution Site):** 3882 Barnsdale Road (Application D02-02-26-0053 / D07-16-26-0015; 47.30 ha zoned residential/park/SWM, nested within the 69.45 ha Master Servicing area).
+
+### 1.2 Geodetic Baseline
+All vector linework, graphs, and spatial joins must be projected and computed in **EPSG:32189**. Planar operations in unprojected CRS (EPSG:4326) or distorted conformal CRS (EPSG:3857) are strictly prohibited.
+
+---
+
+## 2. Demand Modeling & Network Tiering
+
+### 2.1 Residential Premises (Ground Truth from Draft Plan of Subdivision)
+* **Total Residential Units:** 942 units (Application baseline) / 1,008 units (CEP buildout envelope).
+* **Unit Typologies:**
+  * Single Detached: 448 units (306 × 36' lots, 142 × 43' lots)
+  * Executive Townhomes: 396 units (across 88 townhouse blocks)
+  * Avenue Townhomes: 98 units
+* **Street Count:** 18 new local residential rights-of-way (ROW).
+
+### 2.2 Industrial & Commercial Demand Tier
+* **Industrial / Logistics Zone:** 16.41 ha.
+* Modeled as a separate class requiring point-to-point (P2P) Active Ethernet or dedicated 1:4 enterprise splits, isolated from the residential PON split tree.
+
+---
+
+## 3. Optical Network Architecture Constraints
+
+### 3.1 PON Architecture Assumptions
+* **Technology:** GPON (ITU-T G.984) and XGS-PON (ITU-T G.9807.1) co-existence.
+* **Split Topology:** Centralized 1:32 or 2-stage distributed (1:4 MST at curb, 1:8 FDH).
+* **Serving Area Constraint (FDH Cabinet):** Max 288 or 576 homes passed per Fiber Distribution Hub (FDH).
+* **Optical Loss Budget:** Class B+ (28.0 dB).
+  * Fiber attenuation: 0.35 dB/km @ 1310 nm.
+  * 1:32 splitter loss: 17.5 dB (or 1:4 [7.2 dB] + 1:8 [10.5 dB] = 17.7 dB).
+  * Connection & splice margin: 3.0 dB.
+  * Maximum drop cable length (MST to premise): 90 m.
+
+---
+
+## 4. Optimization Formulation
+
+$$
+\min \quad \sum_{e \in E_{\text{feeder}}} \left( C_{\text{trench}}(e) + C_{\text{feeder\_cable}}(e) \right) x_e + \sum_{e \in E_{\text{dist}}} \left( C_{\text{trench}}(e) + C_{\text{dist\_cable}}(e) \right) y_e + \sum_{k \in K} C_{\text{FDH}} z_k
+$$
+
+Subject to:
+1. **Topology Constraint:** Fiber cables must strictly traverse the planned road rights-of-way (ROW) network ($G = (V, E)$).
+2. **Coverage Constraint:** Every premise demand point $d \in D$ must connect to an MST such that $\text{dist}_{\text{network}}(d, \text{MST}) \le 90\text{ m}$.
+3. **Capacity Constraint:** The sum of demand points assigned to FDH $k$ must not exceed $C_{\max}$ ($C_{\max} \in \{288, 576\}$).
+4. **Optical Budget Constraint:** Total optical path attenuation from the Central Office / OLT to any subscriber ONT $\le 28\text{ dB}$.
+
+---
+
+## 5. Phased Execution Plan (Revised)
+
+* **Phase 1:** Study Boundary & Road Graph Extraction (Vector PDF extraction, Georeferencing, EPSG:32189 transformation, Topological ring closure).
+* **Phase 2:** Road Graph Topology (`s1_road_graph.gpkg` with node/edge topology, street widths, split intersections).
+* **Phase 3:** Address/Lot Demand Point Synthesis (`s1_demand.gpkg` from 942 unit subdivision CAD lots).
+* **Phase 4:** Constrained MST/FDH Clustering (`s1_pon_clusters.gpkg` via $K$-Medoids / capacitated $P$-median).
+* **Phase 5:** Road-Constrained Steiner Minimal Tree Routing (`s1_fibre_network.gpkg` using pgRouting / NetworkX).
+* **Phase 6:** Optical Loss Verification & WebGL Interactive Rendering (deck.gl / MapLibre).
+
+---
+
+# Geospatial FTTH Pipeline - Environment Setup Guide
+
+This guide walks through setting up the complete development environment for the **Geospatial FTTH (Fiber to the Home) Pipeline** using **WSL2 (Ubuntu)**, **Python (`uv`)**, and **Docker** with **PostGIS + pgRouting + pgvector**.
+
+---
+
+## Prerequisites & VS Code Extensions
+
+Ensure you have **VS Code** running on Windows with the **WSL extension** installed (`ms-vscode-remote.remote-wsl`).
+
+### Recommended VS Code Extensions:
+
+* **Python:** `ms-python.python`
+* **Docker:** `ms-azuretools.vscode-docker`
+* **PostgreSQL Client:** `ms-ossdata.vscode-pgsql`
+* **ESLint (TypeScript):** `dbaeumer.vscode-eslint`
+
+---
+
+## 1. System Dependencies (WSL Ubuntu)
+
+Open your **WSL Ubuntu terminal** and install the core build tools and C/C++ geospatial header dependencies:
+
+```bash
+# Update Ubuntu package indices
+sudo apt update && sudo apt upgrade -y
+
+# Install core build dependencies for spatial processing
+sudo apt install -y build-essential curl git libgeos-dev libproj-dev libgdal-dev pkg-config
+
+```
+
+---
+
+## 2. Python Environment Setup (`uv`)
+
+We use [`uv`](https://github.com/astral-sh/uv?utm_source=gemini) as a modern, high-performance Python package manager.
+
+```bash
+# Install uv
+curl -sSf https://astral.sh/uv/install.sh | sh
+
+# Source environment (or restart terminal)
+source $HOME/.cargo/env
+
+# Initialize project directory and virtual environment
+mkdir -p ~/geospatial-ftth-pipeline && cd ~/geospatial-ftth-pipeline
+uv init
+
+# Install core geospatial data processing libraries
+uv add scipy networkx duckdb geopandas shapely rasterio pydeck
+
+```
+
+---
+
+## 3. Database Container Setup (PostgreSQL 17 + pglayers)
+
+We use **`pglayers`** multi-stage Docker builds to layer pre-compiled spatial extensions (`postgis`, `pgrouting`, `pgvector`) onto the official PostgreSQL 17 base image.
+
+### Create `Dockerfile`
+
+Create a file named `Dockerfile` in the project root:
+
+```dockerfile
+FROM postgres:17
+
+COPY --from=ghcr.io/pglayers/pgx-pgvector:17  / /
+COPY --from=ghcr.io/pglayers/pgx-pgrouting:17   / /
+COPY --from=ghcr.io/pglayers/pgx-postgis:17     / /
+
+```
+
+### Create Environment Variables (`.env`)
+
+Create a `.env` file in the project root to store database credentials:
+
+```env
+POSTGRES_DB=ftth_db
+POSTGRES_USER=geo_admin
+POSTGRES_PASSWORD=geo_password
+
+```
+
+### Create `docker-compose.yml`
+
+Create a `docker-compose.yml` file in the project root:
+
+```yaml
+services:
+  db:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spatial_pg
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
+
+```
+
+---
+
+## 4. Build Container & Enable Extensions
+
+### Build and Start Database Container
+
+Run from your WSL terminal inside the project directory:
+
+```bash
+docker compose up -d --build
+
+```
+
+### Enable Spatial Extensions
+
+Run `psql` inside the container to enable PostGIS, PostGIS Raster, and pgRouting:
+
+```bash
+# Execute extension creation queries
+docker exec -it spatial_pg psql -U ${POSTGRES_USER:-geo_admin} -d ${POSTGRES_DB:-spatial_db} -c "
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS postgis_raster;
+CREATE EXTENSION IF NOT EXISTS pgrouting;
+"
+
+```
+
+---
+
+## 5. Verification
+
+Verify that all spatial extensions are active:
+
+```bash
+docker exec -it spatial_pg psql -U ${POSTGRES_USER:-geo_admin} -d ${POSTGRES_DB:-spatial_db} -c "
+SELECT extname, extversion FROM pg_extension WHERE extname IN ('postgis', 'postgis_raster', 'pgrouting', 'vector');
+"
+
+```
+
+Expected output:
+
+```text
+    extname     | extversion 
+----------------+------------
+ postgis        | 3.6.4
+ postgis_raster | 3.6.4
+ pgrouting      | 4.0.1
+(3 rows)
+
+```
+
+### 1. Install nvm (Node Version Manager) & Update Node/npm
+```
+# Download and install nvm:
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.7/install.sh | bash
+
+# in lieu of restarting the shell
+\. "$HOME/.nvm/nvm.sh"
+
+# Download and install Node.js:
+nvm install 24
+
+# Verify the nvm, Node.js and npm versions:
+nvm --version # Should print "0.40.7"
+node -v # Should print "v24.21.0".
+npm -v # Should print "11.19.0".
+```
+
+---
+
+### 2. Bootstrap Vite + React + TypeScript Project
+
+Create the frontend subdirectory within your repository root:
+
+```bash
+# Bootstrap Vite React + TS template inside a 'frontend' folder
+npm create vite@latest frontend -- --template react-ts
+
+# Navigate to frontend directory
+cd frontend
+
+# Install base project dependencies
+npm install
+
+```
+
+---
+
+### 3. Install Geospatial Dependencies (MapLibre GL & deck.gl v9)
+
+Install MapLibre GL JS along with deck.gl v9 packages:
+
+```bash
+npm install maplibre-gl @deck.gl/core @deck.gl/layers @deck.gl/react @deck.gl/mapbox
+
+```
+
+---
+
+### 4. Configure Base Map Component (`src/App.tsx`)
+
+Replace the contents of `src/App.tsx` with a starter component that overlays a deck.gl scatterplot layer on top of a MapLibre base map:
+
+```tsx
+import React from 'react';
+import DeckGL from '@deck.gl/react';
+import { ScatterplotLayer } from '@deck.gl/layers';
+import Map from 'react-map-gl/maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+// Initial viewport focused over a sample region
+const INITIAL_VIEW_STATE = {
+  longitude: -75.6972,
+  latitude: 45.4215,
+  zoom: 12,
+  pitch: 30,
+  bearing: 0,
+};
+
+export default function App() {
+  // Sample FTTH Network Node / Cabinet Location
+  const layers = [
+    new ScatterplotLayer({
+      id: 'ftth-cabinets',
+      data: [
+        { position: [-75.6972, 45.4215], name: 'Primary Distribution Point A', size: 120 },
+        { position: [-75.7050, 45.4280], name: 'Primary Distribution Point B', size: 90 },
+      ],
+      getPosition: (d: any) => d.position,
+      getRadius: (d: any) => d.size,
+      getFillColor: [0, 150, 255, 200],
+      pickable: true,
+      radiusScale: 1,
+      radiusMinPixels: 6,
+    }),
+  ];
+
+  return (
+    <div style={{ width: '100vw', height: '100vh', margin: 0, padding: 0 }}>
+      <DeckGL
+        initialViewState={INITIAL_VIEW_STATE}
+        controller={true}
+        layers={layers}
+        getTooltip={({ object }: any) => object && `${object.name}`}
+      >
+        <Map
+          mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+        />
+      </DeckGL>
+    </div>
+  );
+}
+
+```
+
+---
+
+### 5. Fix CSS Layout & Clean Up
+
+Update `src/index.css` to ensure full-bleed map rendering without scrollbars:
+
+```css
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+```
+
+---
+
+### 6. Run Development Server
+
+Start the local frontend server:
+
+```bash
+npm run dev
+
+```
+
+> **Verification:** Open `http://localhost:5173` in your browser. You should see a vector map rendered via MapLibre with glowing blue vector points rendered by deck.gl v9.
+
+---
+
+├── Dockerfile
+├── README.md
+├── __init__.py
+├── backup
+│   ├── align_subdivision_orientation.py
+│   ├── apply_90deg_ccw_fttx_graph.py
+│   ├── audit_disk_graph.py
+│   ├── bridge_and_finalize_network.py
+│   ├── build_final_conformal_fttx_graph.py
+│   ├── build_final_graph_topology.py
+│   ├── calibrate_and_planarize.py
+│   ├── calibrate_georef.py
+│   ├── detect_cad_baseline_vector.py
+│   ├── extract_cad_entities.py
+│   ├── extract_clean_road_graph.py
+│   ├── extract_coords.py
+│   ├── extract_network.py
+│   ├── extract_red_stations.py
+│   ├── find_cad_anchors.py
+│   ├── find_exact_cad_baseline.py
+│   ├── georef_planarize.py
+│   ├── heal_and_verify_routing.py
+│   ├── idetify_gcp.py
+│   ├── inspect_cad_entities.py
+│   ├── inspect_tie_in_stubs.py
+│   ├── inspect_vector_pdf.py
+│   ├── outputs
+│   │   ├── Road_Centrelines.geojson
+│   │   ├── Road_Centrelines_32189.geojson
+│   │   ├── cad_grid_reference.png
+│   │   ├── cad_raw_local_inspection.png
+│   │   ├── cad_rotated90_inspection.png
+│   │   ├── clean_fttx_network_graph.png
+│   │   ├── clean_fttx_routable_edges.geojson
+│   │   ├── clean_fttx_routable_nodes.geojson
+│   │   ├── corrected_orientation_fttx_graph.png
+│   │   ├── dxf_rotated90_local.geojson
+│   │   ├── dxf_scaled_local_origin.geojson
+│   │   ├── final_fttx_network_graph.png
+│   │   ├── fttx_90deg_ccw_aligned_graph.png
+│   │   ├── fttx_network_graph_verified.png
+│   │   ├── fttx_routable_graph_edges.geojson
+│   │   ├── fttx_routable_graph_nodes.geojson
+│   │   ├── fttx_routable_street_network.geojson
+│   │   ├── ottawa_road_centreline.geojson
+│   │   ├── quadrant_rotation_diagnostics.png
+│   │   ├── registered_internal_subdivision.geojson
+│   │   ├── residential_demand_parcels.geojson
+│   │   ├── routable_planarized_road_network.geojson
+│   │   ├── s1_boundary.gpkg
+│   │   ├── s1_polygon.geojson
+│   │   ├── s1_polygon.gpkg
+│   │   ├── s1_rectangle.geojson
+│   │   ├── s1_rectangle.gpkg
+│   │   ├── staging_boundary_edges.geojson
+│   │   ├── staging_boundary_edges_30m_buffer.geojson
+│   │   ├── staging_boundary_edges_45m_buffer.geojson
+│   │   ├── staging_boundary_edges_60m_buffer.geojson
+│   │   ├── subdivision_projected_epsg32189.geojson
+│   │   ├── vector_baseline_aligned_map.png
+│   │   └── verified_feeder_distribution_route.geojson
+│   ├── plot_all_quadrants.py
+│   ├── plot_extracted_cad.py
+│   ├── produce_clean_fttx_graph.py
+│   ├── verify_fttx_routing.py
+│   └── view_cad_grid.py
+├── build_street_network.py
+├── convert_to_dxf.sh
+├── data
+│   ├── boundary-polygon
+│   │   ├── landuse_construction.geojson
+│   │   ├── merged_polygon.geojson
+│   │   ├── natural_scrub.geojson
+│   │   ├── natural_water.geojson
+│   │   ├── natural_wood_1.geojson
+│   │   ├── natural_wood_2.geojson
+│   │   └── site_area_polygon_32189.geojson
+│   ├── cad_rotated90_inspection.png
+│   ├── drawing-files
+│   │   ├── S1 Barrhaven South - Conceptual Civil Plan Set.dxf
+│   │   ├── S1 Barrhaven South - Draft Plan of Subdivision.dxf
+│   │   ├── S1 Barrhaven South - Preliminary Streetscape Plans.dxf
+│   │   └── S1_Barrhaven_South-Concept_Draft_Plan.dxf
+│   ├── dxf_rotated90_local.geojson
+│   ├── dxf_scaled_local_origin.geojson
+│   ├── geopackages
+│   │   ├── s1_polygon.gpkg
+│   │   └── s1_rectangle.gpkg
+│   ├── graph
+│   ├── output
+│   │   ├── conceptual-civil-plan-1.dxf
+│   │   ├── conceptual-civil-plan-2.dxf
+│   │   ├── page2_raw.svg
+│   │   ├── preliminary-streetscape-plans-1.dxf
+│   │   ├── preliminary-streetscape-plans-2.dxf
+│   │   ├── preliminary-streetscape-plans-3.dxf
+│   │   ├── preliminary-streetscape-plans-4.dxf
+│   │   ├── preliminary-streetscape-plans-5.dxf
+│   │   ├── preliminary-streetscape-plans-6.dxf
+│   │   ├── preliminary-streetscape-plans-7.dxf
+│   │   └── preliminary-streetscape-plans-8.dxf
+│   ├── page2_calibrated_stations.geojson
+│   ├── page2_centrelines_isolated.geojson
+│   ├── page2_compact_edges.geojson
+│   ├── page2_compact_graph_inspection.png
+│   ├── page2_elevations.geojson
+│   ├── page2_network_calibration.png
+│   ├── page2_network_calibration.png~RF3ce7a6c4.TMP
+│   ├── page2_road_network.geojson
+│   ├── page2_routable_edges.geojson
+│   ├── page2_routable_nodes.geojson
+│   ├── page2_stations_1500_calibrated.geojson
+│   ├── page2_stations_bound.geojson
+│   └── vector-pdfs
+│       ├── Concept_Draft_Plan.PDF
+│       ├── Conceptual_Civil_Plan_Set.PDF
+│       ├── Draft_Plan_of_Subdivision.PDF
+│       └── Preliminary_Streetscape_Plans.PDF
+├── diagnose_station_distances.py
+├── docker-compose.yml
+├── docs/project-docs
+│   ├── Civil_Lines_From_Draft_Plan_of_Subdivision.md
+│   ├── Environment-Setup.md
+│   ├── Implementation-Plan.md
+│   ├── Project-Blueprint.md
+│   ├── Project-Definition-Document-V1-0.md
+│   ├── Project-Definition-Document-V1-1.md
+│   ├── Source-Docs.md
+│   └── repo-layout.txt
+├── frontend
+│   ├── README.md
+│   ├── eslint.config.js
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── public
+│   │   ├── favicon.svg
+│   │   └── icons.svg
+│   ├── src
+│   │   ├── App.css
+│   │   ├── App.tsx
+│   │   ├── assets
+│   │   │   ├── hero.png
+│   │   │   ├── react.svg
+│   │   │   └── vite.svg
+│   │   ├── index.css
+│   │   └── main.tsx
+│   ├── tsconfig.app.json
+│   ├── tsconfig.json
+│   ├── tsconfig.node.json
+│   └── vite.config.ts
+├── pyproject.toml
+├── python-packages.txt
+├── queries
+│   ├── clip-boundary.sql
+│   ├── ingest-greenfield.sql
+│   └── verify-crs.sql
+├── spatial_analytics.duckdb
+├── src
+│   ├── __init__.py
+│   ├── config_duckdb.py
+│   ├── connect_to_db.py
+│   ├── geospatial_ftth_pipeline
+│   │   └── __init__.py
+│   ├── ingestion
+│   │   ├── __init__.py
+│   │   ├── arcgis.py
+│   │   ├── downloads.py
+│   │   ├── inspect_df.py
+│   │   ├── ised.py
+│   │   ├── merge_polys.py
+│   │   ├── metadata.py
+│   │   └── study_area.py
+│   ├── polygonize
+│   │   ├── cad_layer_inpection.py
+│   │   ├── extract_boundary.py
+│   │   └── extract_dxfs.py
+│   └── street_network
+│       ├── build_routable_network.py
+│       ├── compact_network_graph.py
+│       └── plot_compact_graph.py
+└── uv.lock
+
+22 directories, 162 files
+
+---
+
+[project]
+name = "geospatial-ftth-pipeline"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Jahandad Baloch", email = "jahandadbaloch@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "duckdb>=1.5.5",
+    "ezdxf>=1.4.4",
+    "geoalchemy2>=0.20.0",
+    "geopandas>=1.1.4",
+    "matplotlib>=3.11.2",
+    "networkx>=3.6.1",
+    "numpy>=2.5.3",
+    "pandas>=3.0.6",
+    "psycopg2>=2.9.13",
+    "pydeck>=0.9.3",
+    "pymupdf>=1.28.2",
+    "rasterio>=1.5.1",
+    "requests>=2.34.2",
+    "scipy>=1.18.1",
+    "shapely>=2.1.2",
+    "sqlalchemy>=2.0.54",
+]
+
+[project.scripts]
+geospatial-ftth-pipeline = "geospatial_ftth_pipeline:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+---
+
+services:
+  db:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spatial_pg
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
